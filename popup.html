@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: light dark; }
+  body { width: 250px; margin: 0; padding: 16px; font: 14px/1.45 system-ui, sans-serif; }
+  label { display: flex; justify-content: space-between; font-weight: 600; font-size: 15px; }
+  input { width: 18px; height: 18px; accent-color: #3d6b8f; }
+  p { margin: 10px 0; opacity: .75; }
+  textarea { box-sizing: border-box; width: 100%; font: inherit; margin: 4px 0 8px; }
+  button { margin-bottom: 8px; width: 100%; padding: 8px; font: inherit; cursor: pointer; }
+</style>
+<label>Suspend unused tabs <input type="checkbox" id="enabled"></label>
+<p>Pinned, playing and unsaved tabs stay awake.</p>
+<div>Always suspend these sites</div>
+<textarea id="forced" rows="5" placeholder="example.com (one per line)"></textarea>
+<button id="add">Add this site to the list</button>
+<button id="now">Suspend other tabs now</button>
+<script src="popup.js"></script>
