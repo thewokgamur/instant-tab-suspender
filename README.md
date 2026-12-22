@@ -7,7 +7,7 @@ the extension will suspend a tab once you change to other tab
   - Never Suspend Pinned tab
   - Never Suspend unsaved writed tab
   - Force suspend domain list
+  - Never suspend domain list
 
 ## todo:
-  - Never Suspend on / off button
-  - Never suspend domain list
+  - None
