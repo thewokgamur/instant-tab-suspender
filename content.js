@@ -1,5 +1,5 @@
 (() => {
-  if (window.__tabSuspenderKeep) return;
+  if (window.__tabSuspenderState) return;
   const edited = new Set();
   const IGNORE = '[type=search],[role=search] *,[role=searchbox],[role=combobox],[name=search_query]';
 
@@ -36,5 +36,5 @@
   }
 
   // Called by the background worker.
-  window.__tabSuspenderKeep = () => hasMedia() || [...edited].some(isUnsaved);
+  window.__tabSuspenderState = () => ({ media: hasMedia(), unsaved: [...edited].some(isUnsaved) });
 })();

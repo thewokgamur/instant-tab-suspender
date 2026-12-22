@@ -10,9 +10,18 @@
   button { margin-bottom: 8px; width: 100%; padding: 8px; font: inherit; cursor: pointer; }
 </style>
 <label>Suspend unused tabs <input type="checkbox" id="enabled"></label>
-<p>Pinned, playing and unsaved tabs stay awake.</p>
+<p>Keep awake:</p>
+<label>Pinned tabs <input type="checkbox" id="pinned"></label>
+<label>Playing video or audio <input type="checkbox" id="media"></label>
+<label>Unsaved writing <input type="checkbox" id="unsaved"></label>
+<p></p>
+<label>Never suspend this tab <input type="checkbox" id="keep"></label>
+<p></p>
+<div>Never suspend these sites</div>
+<textarea id="never" rows="4" placeholder="example.com (one per line)"></textarea>
+<button data-add="never">Add this site</button>
 <div>Always suspend these sites</div>
 <textarea id="forced" rows="5" placeholder="example.com (one per line)"></textarea>
-<button id="add">Add this site to the list</button>
+<button data-add="forced">Add this site</button>
 <button id="now">Suspend other tabs now</button>
 <script src="popup.js"></script>

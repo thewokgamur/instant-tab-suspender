@@ -6,12 +6,14 @@ async function isEnabled() {
   return enabled;
 }
 
-const exempt = (t) => t.pinned || t.audible;
+// Which protections are switched on (all by default).
+const protections = () => chrome.storage.local.get({ pinned: true, media: true, unsaved: true });
+const exempt = (t, p) => (p.pinned && t.pinned) || (p.media && t.audible);
 
-async function isForced(url) {
-  const { forced = '' } = await chrome.storage.local.get('forced');
+async function isListed(key, url) {
+  const list = (await chrome.storage.local.get(key))[key] || '';
   const host = new URL(url).hostname;
-  return forced.toLowerCase().split(/\s+/).filter(Boolean)
+  return list.toLowerCase().split(/\s+/).filter(Boolean)
     .some(d => host === d || host.endsWith('.' + d));
 }
 
@@ -23,17 +25,24 @@ async function suspend(tabId) {
     const tab = await chrome.tabs.get(tabId);
     if (onScreenOrGone(tab) || !/^(https?|chrome|brave|edge):/.test(tab.url || '')) return;
 
-    const forced = await isForced(tab.url); // overrides every protection
-    if (!forced && exempt(tab)) return;
+    // Your "never" choices beat everything, including the force list.
+    if (!tab.autoDiscardable || await isListed('never', tab.url)) return;
+    const forced = await isListed('forced', tab.url); // overrides other protections
+    const p = await protections();
+    if (!forced && exempt(tab, p)) return;
 
     if (!PROTECTED.test(tab.url)) {
       if (!forced) {
         const results = await chrome.scripting.executeScript({
           target: { tabId, allFrames: true },
           // If the watcher is missing, we can't know it's safe, so keep the tab.
-          func: () => window.__tabSuspenderKeep ? window.__tabSuspenderKeep() : window === top
+          func: () => window.__tabSuspenderState ? window.__tabSuspenderState() : null
         });
-        if (results.some(r => r.result)) return;
+        // No answer from the main page means we can't tell, so keep it if either check is on.
+        const keep = results.some(({ frameId, result }) => result
+          ? (p.media && result.media) || (p.unsaved && result.unsaved)
+          : frameId === 0 && (p.media || p.unsaved));
+        if (keep) return;
       }
       // Mark the title so you can see it's asleep. Reloading restores it.
       await chrome.scripting.executeScript({
@@ -44,7 +53,7 @@ async function suspend(tabId) {
     }
     // Check again: you may have switched back in the meantime.
     const now = await chrome.tabs.get(tabId);
-    if (!onScreenOrGone(now) && (forced || !exempt(now))) await chrome.tabs.discard(tabId);
+    if (!onScreenOrGone(now) && now.autoDiscardable && (forced || !exempt(now, p))) await chrome.tabs.discard(tabId);
   } catch (e) {
     // Closed or unscriptable tab: leave it alone.
   }
@@ -75,4 +84,23 @@ chrome.runtime.onInstalled.addListener(async () => {
     target: { tabId: t.id, allFrames: true }, files: ['content.js']
   })));
   sweep();
+});
+
+// "Open in new tab": suspend once the real title is in, without waiting for the full load.
+const fresh = new Set();
+chrome.tabs.onCreated.addListener((t) => { if (!t.active && t.openerTabId) fresh.add(t.id); });
+chrome.tabs.onRemoved.addListener((id) => fresh.delete(id));
+chrome.tabs.onActivated.addListener(({ tabId }) => fresh.delete(tabId));
+
+chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
+  if (!fresh.has(tabId) || !change.title || tab.pendingUrl) return;
+  // Before the page has a title, the browser shows its address instead.
+  if (!/^https?:/.test(tab.url) || tab.url.includes(change.title)) return;
+  fresh.delete(tabId);
+  if (!(await isEnabled()) || await isListed('never', tab.url)) return;
+  const now = await chrome.tabs.get(tabId).catch(() => null);
+  const p = await protections();
+  if (now && !now.active && !exempt(now, p) && now.autoDiscardable) {
+    chrome.tabs.discard(tabId).catch(() => {});
+  }
 });
